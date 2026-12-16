@@ -218,8 +218,16 @@
       padding: 8px 0 4px;
       overflow: hidden;
       z-index: 20;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
       -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
       mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    }
+
+    .hero-carousel-wrap.is-dragging {
+      cursor: grabbing;
     }
 
     .hero-carousel-track {
@@ -227,12 +235,7 @@
       align-items: center;
       gap: 12px;
       width: max-content;
-      animation: lumieerInfiniteScroll 34s linear infinite;
       will-change: transform;
-    }
-
-    .hero-carousel-wrap:hover .hero-carousel-track {
-      animation-play-state: paused;
     }
 
     .hero-carousel-slide {
@@ -258,16 +261,13 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      pointer-events: none;
+      -webkit-user-drag: none;
       transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .hero-carousel-slide:hover img {
+    .hero-carousel-wrap:not(.is-dragging) .hero-carousel-slide:hover img {
       transform: scale(1.06);
-    }
-
-    @keyframes lumieerInfiniteScroll {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-50%); }
     }
 
     /* Social Glass Icons inside Hero */
@@ -2330,14 +2330,146 @@
 
       function initInfiniteCarousel() {
         const track = document.getElementById('heroCarouselTrack');
-        if (!track || track.getAttribute('data-cloned') === 'true') return;
+        const wrap = track && track.parentElement;
+        if (!track || !wrap || track.getAttribute('data-cloned') === 'true') return;
+
         const originals = Array.from(track.children);
+        const originalCount = originals.length;
         originals.forEach((node) => {
           const clone = node.cloneNode(true);
           clone.setAttribute('aria-hidden', 'true');
           track.appendChild(clone);
         });
+        track.querySelectorAll('img').forEach((img) => {
+          img.draggable = false;
+        });
         track.setAttribute('data-cloned', 'true');
+
+        const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let loopWidth = 0;
+        let offset = 0;
+        let velocity = 0;
+        let isDragging = false;
+        let isHovered = false;
+        let activePointerId = null;
+        let lastX = 0;
+        let lastMoveTime = 0;
+        let lastFrameTime = performance.now();
+
+        const normalizeOffset = () => {
+          if (!loopWidth) return;
+          while (offset <= -loopWidth) offset += loopWidth;
+          while (offset > 0) offset -= loopWidth;
+        };
+
+        const renderTrack = () => {
+          track.style.transform = `translate3d(${offset}px, 0, 0)`;
+        };
+
+        const updateMetrics = () => {
+          const first = track.children[0];
+          const firstClone = track.children[originalCount];
+          if (!first || !firstClone) return;
+          const nextLoopWidth = firstClone.offsetLeft - first.offsetLeft;
+          if (nextLoopWidth > 0) {
+            if (loopWidth > 0) {
+              offset = (offset / loopWidth) * nextLoopWidth;
+            }
+            loopWidth = nextLoopWidth;
+            normalizeOffset();
+            renderTrack();
+          }
+        };
+
+        updateMetrics();
+        window.addEventListener('resize', updateMetrics, { passive: true });
+
+        wrap.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'mouse') isHovered = true;
+        });
+
+        wrap.addEventListener('pointerleave', (e) => {
+          if (e.pointerType === 'mouse') isHovered = false;
+        });
+
+        wrap.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (activePointerId !== null) return;
+          activePointerId = e.pointerId;
+          isDragging = true;
+          velocity = 0;
+          lastX = e.clientX;
+          lastMoveTime = performance.now();
+          wrap.classList.add('is-dragging');
+          if (e.pointerType === 'mouse' && wrap.setPointerCapture) {
+            try {
+              wrap.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          }
+        });
+
+        wrap.addEventListener('pointermove', (e) => {
+          if (!isDragging || e.pointerId !== activePointerId) return;
+          const now = performance.now();
+          const dx = e.clientX - lastX;
+          const dt = Math.max(now - lastMoveTime, 8);
+          offset += dx;
+          normalizeOffset();
+          renderTrack();
+          const instantVelocity = Math.max(-2200, Math.min(2200, (dx / dt) * 1000));
+          velocity = velocity * 0.45 + instantVelocity * 0.55;
+          lastX = e.clientX;
+          lastMoveTime = now;
+        });
+
+        const endDrag = (e) => {
+          if (e.pointerId !== activePointerId) return;
+          isDragging = false;
+          activePointerId = null;
+          wrap.classList.remove('is-dragging');
+          if (e.pointerType === 'mouse' && wrap.releasePointerCapture) {
+            try {
+              wrap.releasePointerCapture(e.pointerId);
+            } catch (_) {}
+          }
+          if (performance.now() - lastMoveTime > 90) {
+            velocity = 0;
+          }
+        };
+
+        wrap.addEventListener('pointerup', endDrag);
+        wrap.addEventListener('pointercancel', endDrag);
+        wrap.addEventListener('dragstart', (e) => e.preventDefault());
+
+        const tick = (now) => {
+          const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+          lastFrameTime = now;
+
+          if (!loopWidth) {
+            updateMetrics();
+          }
+
+          if (!isDragging && loopWidth > 0) {
+            if (Math.abs(velocity) > 8) {
+              offset += velocity * dt;
+              velocity *= Math.exp(-dt * 5.5);
+              normalizeOffset();
+              renderTrack();
+            } else {
+              velocity = 0;
+              if (!isHovered && !reducedMotionQuery.matches) {
+                const autoSpeed = loopWidth / 34;
+                offset -= autoSpeed * dt;
+                normalizeOffset();
+                renderTrack();
+              }
+            }
+          }
+
+          requestAnimationFrame(tick);
+        };
+
+        requestAnimationFrame(tick);
       }
 
       initTheme();
