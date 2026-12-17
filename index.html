@@ -1737,6 +1737,9 @@
 
   <script>
     (function () {
+      const DEFAULT_WHATSAPP_PHONE = '5524992347899';
+      const LASH_WHATSAPP_PHONE = '5524981086218';
+
       const SERVICE_CATALOG = {
         capilar: {
           eyebrow: 'Cabelos · Lumieer Studio',
@@ -2069,7 +2072,13 @@
             return;
           }
           const msg = buildMessage();
-          window.open('https://wa.me/5524992347899?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+          const selectedItems = data.items.filter((item) => state.selectedServices.has(item.name));
+          const isLashOnly =
+            state.activeModal === 'cilios' ||
+            (state.activeModal === 'booking' &&
+              selectedItems.every((item) => item.id === 'cilios'));
+          const phone = isLashOnly ? LASH_WHATSAPP_PHONE : DEFAULT_WHATSAPP_PHONE;
+          window.open(`https://wa.me/${phone}?text=` + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
         });
       }
 
