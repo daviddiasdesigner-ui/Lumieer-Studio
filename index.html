@@ -34,6 +34,11 @@
       --card-shadow-hover: 0 20px 42px -14px rgba(66, 6, 14, 0.24);
       --floating-bg: #FFFFFF;
       --floating-border: rgba(66, 6, 14, 0.12);
+      --scrollbar-track: #F5EDE6;
+      --scrollbar-surface-track: rgba(66, 6, 14, 0.04);
+      --scrollbar-thumb-bg: linear-gradient(180deg, rgba(201, 157, 104, 0.72) 0%, rgba(102, 13, 23, 0.78) 100%);
+      --scrollbar-thumb-hover: linear-gradient(180deg, #C99D68 0%, #42060E 100%);
+      --scrollbar-thumb-solid: #8C4E42;
     }
 
     html[data-theme="dark"] {
@@ -50,6 +55,11 @@
       --card-shadow-hover: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
       --floating-bg: #2C060D;
       --floating-border: rgba(246, 221, 191, 0.22);
+      --scrollbar-track: #1A0307;
+      --scrollbar-surface-track: rgba(246, 221, 191, 0.05);
+      --scrollbar-thumb-bg: linear-gradient(180deg, rgba(246, 221, 191, 0.36) 0%, rgba(201, 157, 104, 0.58) 100%);
+      --scrollbar-thumb-hover: linear-gradient(180deg, #FDE6CD 0%, #C99D68 100%);
+      --scrollbar-thumb-solid: #C99D68;
     }
 
     * {
@@ -69,6 +79,70 @@
       transition: background-color 0.35s ease, color 0.35s ease;
       overflow-x: hidden;
       min-height: 100vh;
+    }
+
+    /* Custom Lumieer Luxury Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb-bg);
+      border-radius: 9999px;
+      border: 2px solid var(--scrollbar-track);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+    }
+
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    .modal-card::-webkit-scrollbar,
+    .drawer-panel nav::-webkit-scrollbar {
+      width: 7px;
+    }
+
+    .modal-card::-webkit-scrollbar-track,
+    .drawer-panel nav::-webkit-scrollbar-track {
+      background: var(--scrollbar-surface-track);
+      margin: 16px 0;
+      border-radius: 9999px;
+    }
+
+    .modal-card::-webkit-scrollbar-thumb,
+    .drawer-panel nav::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb-bg);
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    .modal-card::-webkit-scrollbar-thumb:hover,
+    .drawer-panel nav::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      html,
+      .modal-card,
+      .drawer-panel nav {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb-solid) var(--scrollbar-track);
+      }
     }
 
     .font-display {
@@ -253,6 +327,30 @@
       .hero-carousel-slide {
         width: 160px;
         height: 210px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .hero-carousel-wrap {
+        flex: 1 1 0%;
+        min-height: 290px;
+        display: flex;
+        align-items: stretch;
+        margin-top: 62px;
+        padding: 8px 0 10px;
+      }
+
+      .hero-carousel-track {
+        height: 100%;
+        align-items: stretch;
+        gap: 14px;
+      }
+
+      .hero-carousel-slide {
+        width: auto;
+        height: 100%;
+        aspect-ratio: 4 / 5;
+        border-radius: 18px;
       }
     }
 
@@ -1282,7 +1380,7 @@
           </div>
 
           <!-- Bottom Editorial Copy + Highlighted CTA + Social Row -->
-          <div class="relative z-20 px-7 pb-8 pt-4 text-center flex flex-col items-center flex-1 justify-center">
+          <div class="relative z-20 px-7 pb-8 pt-4 lg:pt-3 lg:pb-7 text-center flex flex-col items-center flex-1 lg:flex-none justify-center">
             <!-- Golden Arabesque Ornament Divider -->
             <div class="gold-divider-wrap mb-3.5" aria-hidden="true">
               <span class="gold-divider-line"></span>
@@ -2392,6 +2490,11 @@
 
         updateMetrics();
         window.addEventListener('resize', updateMetrics, { passive: true });
+        window.addEventListener('load', updateMetrics, { passive: true });
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(updateMetrics);
+          ro.observe(wrap);
+        }
 
         wrap.addEventListener('pointerenter', (e) => {
           if (e.pointerType === 'mouse') isHovered = true;
